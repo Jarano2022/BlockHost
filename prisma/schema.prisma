@@ -1,0 +1,98 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  role        Role     @default(USER)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  servers     Server[] @relation("UserServers")
+}
+
+model Server {
+  id           String       @id @default(uuid())
+  name         String
+  template     Template     @default(VANILLA)
+  javaVersion  JavaVersion  @default(JAVA_17)
+  status       Status       @default(PENDING)
+  minecraftVersion String   @default("1.21.4")
+  loaderVersion    String?
+  eulaAccepted Boolean      @default(false)
+  dataDirectory String?
+  port         Int?         @unique
+  tunnelUrl    String?
+  cpuLimit     Float        @default(1.0)
+  ramLimit     Int          @default(1024)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  ownerId      String
+  owner        User         @relation("UserServers", fields: [ownerId], references: [id])
+  mods         Mod[]        @relation("ServerMods")
+  backups      Backup[]
+}
+
+model Mod {
+  id           String     @id @default(uuid())
+  name         String
+  version      String
+  type         ModType
+  filePath     String
+  dependencies String[]   @default([])
+  hash         String
+  createdAt    DateTime   @default(now())
+  serverId     String?
+  server       Server?    @relation("ServerMods", fields: [serverId], references: [id])
+}
+
+model Backup {
+  id         String   @id @default(uuid())
+  serverId   String
+  server     Server   @relation(fields: [serverId], references: [id])
+  path       String
+  size       Int
+  createdAt  DateTime @default(now())
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Template {
+  VANILLA
+  FORGE
+  FABRIC
+  NEOFORGE
+  BEDROCK
+}
+
+enum Status {
+  PENDING
+  STARTING
+  RUNNING
+  STOPPED
+  ERROR
+  DELETING
+}
+
+enum JavaVersion {
+  JAVA_8
+  JAVA_11
+  JAVA_17
+  JAVA_21
+  JAVA_25
+}
+
+enum ModType {
+  MOD
+  PLUGIN
+}

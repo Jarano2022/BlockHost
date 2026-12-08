@@ -1,0 +1,3 @@
+ALTER TABLE "Server"
+ADD COLUMN "minecraftVersion" TEXT NOT NULL DEFAULT '1.21.4',
+ADD COLUMN "eulaAccepted" BOOLEAN NOT NULL DEFAULT false;

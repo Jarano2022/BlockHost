@@ -1,0 +1,4 @@
+ALTER TYPE "JavaVersion" ADD VALUE IF NOT EXISTS 'JAVA_25';
+
+ALTER TABLE "Server"
+ADD COLUMN "loaderVersion" TEXT;
