@@ -280,6 +280,9 @@ export class DockerManager {
     try {
       const container = await docker.getContainer(containerName);
       const data = await container.inspect();
+      // Docker may briefly report "running" between automatic restarts. Treat
+      // repeated restarts as a failure so the panel doesn't claim the game is online.
+      if (data.State.Status === 'running' && data.RestartCount >= 3) return 'restarting';
       return data.State.Status as string;
     } catch {
       return 'NOT_FOUND';

@@ -6,7 +6,7 @@ Self-hosted Minecraft server management with a web panel and Docker-based server
 
 Requirements: Docker Engine and the Docker Compose plugin.
 
-1. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` and `JWT_SECRET`. To browse CurseForge mods, also set `CURSEFORGE_API_KEY`; Modrinth works without a key.
+1. Copy `.env.example` to `.env` and set your own `POSTGRES_PASSWORD` and `JWT_SECRET`. To browse CurseForge mods, also set `CURSEFORGE_API_KEY` in single quotes (for example, `CURSEFORGE_API_KEY='$2a$10$YOUR_KEY'`) so Compose preserves its `$` characters. Modrinth works without a key.
 2. Run `npm run dev` from this directory.
 3. Open <http://localhost:5173>.
 

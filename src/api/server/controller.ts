@@ -206,7 +206,8 @@ export const update = async (req: Request, res: Response): Promise<void> => {
       data.cpuLimit = cpu;
     }
     const updated = await prisma.server.update({ where: { id: server.id }, data });
-    if (Object.keys(data).length && (await dockerManager.getContainerStatus(server.id)) === 'running') {
+    const runtimeStatus = await dockerManager.getContainerStatus(server.id);
+    if (Object.keys(data).length && ['running', 'restarting'].includes(runtimeStatus)) {
       await dockerManager.recreateServer({
         serverId: updated.id, name: updated.name, template: updated.template,
         javaVersion: updated.javaVersion, minecraftVersion: updated.minecraftVersion,

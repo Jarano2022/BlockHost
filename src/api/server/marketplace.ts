@@ -39,14 +39,13 @@ function requireModdedServer(server: NonNullable<Awaited<ReturnType<typeof owned
 }
 
 export async function searchMods(req: Request, res: Response): Promise<void> {
+  const provider = String(req.query.provider || 'modrinth').toLowerCase();
   try {
     const server = await ownedModServer(String(req.query.serverId || ''), req.user!.userId);
     if (!server) { res.status(404).json({ error: 'Servidor no encontrado.' }); return; }
     const loader = requireModdedServer(server);
     const query = String(req.query.query || '').trim().slice(0, 100);
     if (!query) { res.json({ results: [] }); return; }
-    const provider = String(req.query.provider || 'modrinth').toLowerCase();
-
     if (provider === 'modrinth') {
       const facets = [['project_type:mod'], [`versions:${server.minecraftVersion}`], [`categories:${loader}`], ['environment:client_and_server', 'environment:server_only', 'environment:dedicated_server_only']];
       const response = await axios.get(`${MODRINTH}/search`, { params: { query, limit: 20, index: 'downloads', facets: JSON.stringify(facets) }, headers: { 'User-Agent': 'Blockhost/1.0 (server-mod-browser)' }, timeout: 12000 });
@@ -74,7 +73,18 @@ export async function searchMods(req: Request, res: Response): Promise<void> {
     }
     res.status(400).json({ error: 'Proveedor no compatible.' });
   } catch (error) {
-    console.error('Mod search failed:', error);
+    console.error('Mod search failed:', axios.isAxiosError(error)
+      ? { status: error.response?.status, code: error.code }
+      : error instanceof Error ? error.message : 'Unknown error');
+    if (provider === 'curseforge' && axios.isAxiosError(error) && error.response) {
+      const status = error.response.status;
+      const message = status === 401 || status === 403
+        ? `CurseForge rechazó la clave o sus permisos (HTTP ${status}). Comprueba la clave de organización y vuelve a crear el contenedor API.`
+        : status === 429
+          ? 'CurseForge ha limitado las búsquedas temporalmente. Espera un momento y vuelve a intentarlo.'
+          : `CurseForge respondió con HTTP ${status}.`;
+      res.status(502).json({ error: message }); return;
+    }
     res.status(502).json({ error: 'No se pudo buscar en el catálogo de mods.' });
   }
 }
@@ -121,7 +131,15 @@ export async function installMod(req: Request, res: Response): Promise<void> {
     res.status(201).json({ installed: true, filename });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST') { res.status(409).json({ error: 'Ese mod ya está instalado.' }); return; }
-    console.error('Mod installation failed:', error);
+    console.error('Mod installation failed:', axios.isAxiosError(error)
+      ? { status: error.response?.status, code: error.code }
+      : error instanceof Error ? error.message : 'Unknown error');
+    if (req.body?.provider === 'curseforge' && axios.isAxiosError(error) && error.response) {
+      const status = error.response.status;
+      res.status(502).json({ error: status === 401 || status === 403
+        ? `CurseForge rechazó la clave o sus permisos (HTTP ${status}). Comprueba la clave de organización y vuelve a crear el contenedor API.`
+        : status === 429 ? 'CurseForge ha limitado las descargas temporalmente.' : `CurseForge respondió con HTTP ${status}.` }); return;
+    }
     res.status(502).json({ error: error instanceof Error ? error.message : 'No se pudo instalar el mod.' });
   }
 }
